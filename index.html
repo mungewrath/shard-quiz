@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Which Shard of Adonalsium Are You?</title>
+  <meta name="description" content="A 20-question Cosmere personality quiz. Discover which of the sixteen Shards of Adonalsium resonates most with you, and share your result with a link.">
+  <meta name="theme-color" content="#07070c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Ccircle%20cx='32'%20cy='32'%20r='30'%20fill='%2307070c'%20stroke='%23d9b36c'%20stroke-width='2'/%3E%3Cpath%20d='M32%2010l5.2%2016.8L54%2032l-16.8%205.2L32%2054l-5.2-16.8L10%2032l16.8-5.2z'%20fill='%23d9b36c'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="nebula" aria-hidden="true"></div>
+  <div class="starfield starfield--near" aria-hidden="true"></div>
+  <div class="starfield starfield--far" aria-hidden="true"></div>
+
+  <main id="app">
+    <section id="intro" class="screen is-active" aria-labelledby="intro-title">
+      <div class="intro-card">
+        <p class="eyebrow">A Cosmere personality quiz</p>
+        <h1 id="intro-title">Which Shard of <span class="accent-text">Adonalsium</span> are you?</h1>
+        <p class="lede">
+          Sixteen fragments of creation. Twenty questions. Discover which divine Intent
+          resonates most with the person you already are.
+        </p>
+        <button id="start-btn" class="btn btn--primary" type="button">Begin the quiz</button>
+        <noscript>
+          <p class="meta">This quiz needs JavaScript enabled to run.</p>
+        </noscript>
+        <p class="meta">20 questions · about 5 minutes · shareable result</p>
+        <p class="meta meta--subtle">No Cosmere knowledge required.</p>
+      </div>
+    </section>
+
+    <section id="quiz" class="screen" aria-labelledby="question-text" aria-live="polite">
+      <div class="quiz-shell">
+        <div class="progress-block">
+          <div class="progress-meta">
+            <span id="progress-label">Question 1 of 20</span>
+            <span id="progress-pct">5%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5" aria-label="Quiz progress">
+            <div id="progress-bar" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="question-card">
+          <p class="question-number" id="question-number">01</p>
+          <h2 id="question-text">Question text</h2>
+          <div id="options" class="options" role="group" aria-label="Answer choices"></div>
+        </div>
+
+        <div class="quiz-footer">
+          <button id="back-btn" class="btn btn--ghost" type="button" disabled>Back</button>
+          <p class="hint">Choose the answer that feels most like you. <span class="hint-keys">Keys 1–4 work too.</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" class="screen" aria-labelledby="hero-name" aria-live="polite">
+      <div class="results-shell">
+        <p class="eyebrow" id="results-eyebrow">Your strongest resonance</p>
+
+        <div class="result-hero" id="result-hero">
+          <div class="sigil sigil--hero" id="hero-sigil" aria-hidden="true">PR</div>
+          <div class="hero-copy">
+            <h1 id="hero-name">Preservation</h1>
+            <p class="epithet" id="hero-epithet">The Anchor</p>
+          </div>
+          <div class="match">
+            <span class="match-num" id="hero-pct">0</span><span class="match-pct">%</span>
+            <small>resonance</small>
+          </div>
+        </div>
+
+        <div class="hero-panel">
+          <p class="hero-desc" id="hero-desc"></p>
+          <p class="creed" id="hero-creed"></p>
+          <p class="shadow" id="hero-shadow"></p>
+          <p class="harmony-note" id="harmony-note" hidden></p>
+        </div>
+
+        <section class="runners-section" aria-labelledby="runners-title">
+          <div class="section-heading">
+            <h2 id="runners-title">Also strong in you</h2>
+            <p>The next closest Intents to your answers.</p>
+          </div>
+          <div id="runners" class="runners"></div>
+        </section>
+
+        <section class="spectrum-section" aria-labelledby="spectrum-title">
+          <div class="section-heading">
+            <h2 id="spectrum-title">Full spectrum</h2>
+            <p>How all sixteen Shards resonate with your answers.</p>
+          </div>
+          <div id="spectrum-list" class="spectrum"></div>
+          <p class="note spectrum-note">Resonance is normalized across all sixteen Shards, so every Intent has a fair chance.</p>
+        </section>
+
+        <div class="actions">
+          <button id="share-btn" class="btn btn--primary" type="button">Copy shareable link</button>
+          <button id="retake-btn" class="btn btn--ghost" type="button">Retake quiz</button>
+        </div>
+        <p id="share-note" class="note">Your answers are packed into the link. No server, no account.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>An unofficial fan project. The Cosmere and its Shards belong to Brandon Sanderson.</p>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
