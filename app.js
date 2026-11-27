@@ -305,7 +305,7 @@
     {
       text: "Someone asks you to join a cause. What do you need to know first?",
       options: [
-        { text: "Is it right?", weights: { honor: 2, devotion: 1 } },
+        { text: "Is it legal?", weights: { honor: 2, devotion: 1 } },
         { text: "Will it give me freedom, or take it away?", weights: { autonomy: 2, valor: 1 } },
         { text: "Can I win?", weights: { dominion: 2, ambition: 1 } },
         { text: "Will it be interesting?", weights: { invention: 2, whimsy: 1 } }
