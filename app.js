@@ -490,6 +490,12 @@
       var pos = ranking.indexOf(index);
       btn.classList.toggle("is-ranked", pos !== -1);
       btn.classList.toggle("is-top-rank", pos === 0);
+      for (var r = 1; r <= 4; r += 1) {
+        btn.classList.remove("rank-" + r);
+      }
+      if (pos !== -1) {
+        btn.classList.add("rank-" + (pos + 1));
+      }
       var rank = btn.querySelector(".option-rank");
       if (rank) {
         rank.textContent = pos === -1 ? "" : String(pos + 1);
