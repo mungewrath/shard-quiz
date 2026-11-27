@@ -350,8 +350,34 @@
   ];
 
   var TOTAL = questions.length;
-  var ENCODED_BYTES = Math.ceil((TOTAL * 2) / 8);
-  var URL_VERSION = "1";
+  var RANK_WEIGHTS = [100, 55, 20, 0];
+  var BITS_PER_QUESTION = 5;
+  var ENCODED_BYTES = Math.ceil((TOTAL * BITS_PER_QUESTION) / 8);
+  var URL_VERSION = "2";
+
+  var PERMUTATIONS = (function () {
+    var out = [];
+    function build(prefix, remaining) {
+      if (!remaining.length) {
+        out.push(prefix.slice());
+        return;
+      }
+      for (var i = 0; i < remaining.length; i += 1) {
+        var next = remaining.slice();
+        var pick = next.splice(i, 1)[0];
+        prefix.push(pick);
+        build(prefix, next);
+        prefix.pop();
+      }
+    }
+    build([], [0, 1, 2, 3]);
+    return out;
+  })();
+
+  var PERM_INDEX = {};
+  PERMUTATIONS.forEach(function (perm, index) {
+    PERM_INDEX[perm.join("")] = index;
+  });
 
   var introScreen = document.getElementById("intro");
   var quizScreen = document.getElementById("quiz");
@@ -369,6 +395,9 @@
   var questionNumber = document.getElementById("question-number");
   var questionText = document.getElementById("question-text");
   var optionsEl = document.getElementById("options");
+  var rankStatus = document.getElementById("rank-status");
+  var clearBtn = document.getElementById("clear-btn");
+  var nextBtn = document.getElementById("next-btn");
 
   var resultsEyebrow = document.getElementById("results-eyebrow");
   var heroSigil = document.getElementById("hero-sigil");
@@ -383,10 +412,10 @@
   var spectrumEl = document.getElementById("spectrum-list");
   var shareNote = document.getElementById("share-note");
 
-  var answers = new Array(TOTAL).fill(null);
+  var answers = Array.from({ length: TOTAL }, function () {
+    return [];
+  });
   var current = 0;
-  var locked = false;
-  var advanceTimer = null;
 
   function sigilFor(key) {
     return key.slice(0, 2).toUpperCase();
@@ -428,9 +457,6 @@
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "option";
-      if (answers[current] === index) {
-        btn.classList.add("is-selected");
-      }
 
       var key = document.createElement("span");
       key.className = "option-key";
@@ -441,45 +467,85 @@
       label.className = "option-text";
       label.textContent = option.text;
 
+      var rank = document.createElement("span");
+      rank.className = "option-rank";
+      rank.setAttribute("aria-hidden", "true");
+
       btn.appendChild(key);
       btn.appendChild(label);
+      btn.appendChild(rank);
       btn.addEventListener("click", function () {
-        selectOption(index);
+        toggleRank(index);
       });
       optionsEl.appendChild(btn);
     });
 
     backBtn.disabled = current === 0;
+    updateOptionRanks();
   }
 
-  function selectOption(index) {
-    if (locked) {
-      return;
-    }
-
-    answers[current] = index;
-    locked = true;
-
+  function updateOptionRanks() {
+    var ranking = answers[current];
+    var total = questions[current].options.length;
     var buttons = optionsEl.querySelectorAll(".option");
-    buttons.forEach(function (btn, i) {
-      btn.classList.toggle("is-selected", i === index);
-      btn.disabled = true;
+
+    buttons.forEach(function (btn, index) {
+      var pos = ranking.indexOf(index);
+      btn.classList.toggle("is-ranked", pos !== -1);
+      btn.classList.toggle("is-top-rank", pos === 0);
+      var rank = btn.querySelector(".option-rank");
+      if (rank) {
+        rank.textContent = pos === -1 ? "" : String(pos + 1);
+      }
+      btn.setAttribute(
+        "aria-label",
+        questions[current].options[index].text +
+          (pos === -1 ? ", unranked" : ", ranked " + (pos + 1))
+      );
     });
 
-    advanceTimer = window.setTimeout(function () {
-      locked = false;
-      if (current < TOTAL - 1) {
-        current += 1;
-        renderQuestion();
-      } else {
-        showResults();
-      }
-    }, 300);
+    rankStatus.textContent =
+      ranking.length +
+      " of " +
+      total +
+      " ranked" +
+      (ranking.length === total ? " \u00B7 ready" : "");
+    rankStatus.classList.toggle("is-complete", ranking.length === total);
+    clearBtn.disabled = ranking.length === 0;
+    nextBtn.disabled = ranking.length !== total;
+    nextBtn.textContent = current === TOTAL - 1 ? "See results" : "Next";
+  }
+
+  function toggleRank(index) {
+    var ranking = answers[current];
+    var pos = ranking.indexOf(index);
+    if (pos === -1) {
+      ranking.push(index);
+    } else {
+      ranking.splice(pos, 1);
+    }
+    updateOptionRanks();
+  }
+
+  function clearRanking() {
+    answers[current] = [];
+    updateOptionRanks();
+  }
+
+  function nextQuestion() {
+    var ranking = answers[current];
+    if (ranking.length !== questions[current].options.length) {
+      return;
+    }
+    if (current < TOTAL - 1) {
+      current += 1;
+      renderQuestion();
+    } else {
+      showResults();
+    }
   }
 
   function goBack() {
-    window.clearTimeout(advanceTimer);
-    locked = false;
     if (current > 0) {
       current -= 1;
       renderQuestion();
@@ -487,46 +553,107 @@
   }
 
   function startQuiz() {
-    window.clearTimeout(advanceTimer);
-    answers = new Array(TOTAL).fill(null);
+    answers = Array.from({ length: TOTAL }, function () {
+      return [];
+    });
     current = 0;
-    locked = false;
     clearShareNote();
     removeResultParam();
     showScreen("quiz");
     renderQuestion();
   }
 
-  function computeShardStats() {
-    var stats = {};
+  function computeRankedCDFs() {
+    var cdfs = {};
     SHARD_KEYS.forEach(function (key) {
-      stats[key] = { expected: 0, variance: 0, max: 0 };
-    });
+      var dist = new Map();
+      dist.set(0, 1);
 
-    questions.forEach(function (q) {
-      SHARD_KEYS.forEach(function (key) {
-        var weights = q.options.map(function (option) {
-          return option.weights[key] || 0;
+      questions.forEach(function (q) {
+        var questionDist = new Map();
+        PERMUTATIONS.forEach(function (perm) {
+          var total = 0;
+          perm.forEach(function (optionIndex, rank) {
+            var option = q.options[optionIndex];
+            total += RANK_WEIGHTS[rank] * (option.weights[key] || 0);
+          });
+          questionDist.set(
+            total,
+            (questionDist.get(total) || 0) + 1 / PERMUTATIONS.length
+          );
         });
-        var sum = weights.reduce(function (total, weight) {
-          return total + weight;
-        }, 0);
-        var mean = sum / weights.length;
-        var variance =
-          weights.reduce(function (total, weight) {
-            return total + (weight - mean) * (weight - mean);
-          }, 0) / weights.length;
 
-        stats[key].expected += mean;
-        stats[key].variance += variance;
-        stats[key].max += Math.max.apply(null, weights);
+        var next = new Map();
+        dist.forEach(function (probability, sum) {
+          questionDist.forEach(function (questionProbability, questionSum) {
+            var combined = sum + questionSum;
+            next.set(
+              combined,
+              (next.get(combined) || 0) + probability * questionProbability
+            );
+          });
+        });
+        dist = next;
       });
-    });
 
-    return stats;
+      var totalProbability = 0;
+      dist.forEach(function (probability) {
+        totalProbability += probability;
+      });
+      dist.forEach(function (probability, sum) {
+        dist.set(sum, probability / totalProbability);
+      });
+
+      var totals = Array.from(dist.keys()).sort(function (a, b) {
+        return a - b;
+      });
+      var upper = new Map();
+      var mid = new Map();
+      var upperList = [];
+      var midList = [];
+      var cumulative = 0;
+
+      totals.forEach(function (sum) {
+        var probability = dist.get(sum);
+        mid.set(sum, cumulative + probability / 2);
+        cumulative += probability;
+        upper.set(sum, cumulative);
+        midList.push(cumulative - probability / 2);
+        upperList.push(cumulative);
+      });
+
+      cdfs[key] = {
+        totals: totals,
+        upper: upper,
+        mid: mid,
+        upperList: upperList,
+        midList: midList
+      };
+    });
+    return cdfs;
   }
 
-  var SHARD_STATS = computeShardStats();
+  var RANKED_CDFS = computeRankedCDFs();
+
+  function lookupCdf(cdf, raw, mapKey, listKey) {
+    if (cdf[mapKey].has(raw)) {
+      return cdf[mapKey].get(raw);
+    }
+    var totals = cdf.totals;
+    var low = 0;
+    var high = totals.length - 1;
+    var found = -1;
+    while (low <= high) {
+      var middle = (low + high) >> 1;
+      if (totals[middle] <= raw) {
+        found = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+    return found === -1 ? 0 : cdf[listKey][found];
+  }
 
   // Convert a z-score (how far above chance an answer set is for a Shard)
   // into a friendly 0-100 resonance percentage.
@@ -536,31 +663,97 @@
     return 100 / (1 + Math.exp(-(z - center) / scale));
   }
 
+  var PROBIT_A = [
+    -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2,
+    1.38357751867269e2, -3.066479806614716e1, 2.506628277459239
+  ];
+  var PROBIT_B = [
+    -5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2,
+    6.680131188771972e1, -1.328068155288572e1
+  ];
+  var PROBIT_C = [
+    -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838,
+    -2.549732539343734, 4.374664141464968, 2.938163982698783
+  ];
+  var PROBIT_D = [
+    7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996,
+    3.754408661907416
+  ];
+
+  // Inverse standard normal CDF (Acklam's approximation).
+  function probit(p) {
+    if (p <= 0) {
+      return -Infinity;
+    }
+    if (p >= 1) {
+      return Infinity;
+    }
+    var low = 0.02425;
+    var high = 1 - low;
+    var q;
+    var r;
+
+    if (p < low) {
+      q = Math.sqrt(-2 * Math.log(p));
+      return (
+        (((((PROBIT_C[0] * q + PROBIT_C[1]) * q + PROBIT_C[2]) * q + PROBIT_C[3]) * q + PROBIT_C[4]) * q + PROBIT_C[5]) /
+        ((((PROBIT_D[0] * q + PROBIT_D[1]) * q + PROBIT_D[2]) * q + PROBIT_D[3]) * q + 1)
+      );
+    }
+    if (p > high) {
+      q = Math.sqrt(-2 * Math.log(1 - p));
+      return (
+        -(((((PROBIT_C[0] * q + PROBIT_C[1]) * q + PROBIT_C[2]) * q + PROBIT_C[3]) * q + PROBIT_C[4]) * q + PROBIT_C[5]) /
+        ((((PROBIT_D[0] * q + PROBIT_D[1]) * q + PROBIT_D[2]) * q + PROBIT_D[3]) * q + 1)
+      );
+    }
+    q = p - 0.5;
+    r = q * q;
+    return (
+      (((((PROBIT_A[0] * r + PROBIT_A[1]) * r + PROBIT_A[2]) * r + PROBIT_A[3]) * r + PROBIT_A[4]) * r + PROBIT_A[5]) *
+        q /
+      (((((PROBIT_B[0] * r + PROBIT_B[1]) * r + PROBIT_B[2]) * r + PROBIT_B[3]) * r + PROBIT_B[4]) * r + 1)
+    );
+  }
+
   function scoreAnswers(chosen) {
     var raw = {};
+    var topAffinity = {};
     SHARD_KEYS.forEach(function (key) {
       raw[key] = 0;
+      topAffinity[key] = 0;
     });
 
-    chosen.forEach(function (choice, questionIndex) {
-      if (choice === null || choice === undefined) {
+    chosen.forEach(function (ranking, questionIndex) {
+      if (!ranking || !ranking.length) {
         return;
       }
-      var option = questions[questionIndex].options[choice];
-      if (!option) {
-        return;
-      }
-      Object.keys(option.weights).forEach(function (key) {
-        raw[key] += option.weights[key];
+      var q = questions[questionIndex];
+      ranking.forEach(function (optionIndex, rank) {
+        var option = q.options[optionIndex];
+        if (!option) {
+          return;
+        }
+        Object.keys(option.weights).forEach(function (key) {
+          raw[key] += RANK_WEIGHTS[rank] * option.weights[key];
+        });
       });
+
+      var firstOption = q.options[ranking[0]];
+      if (firstOption) {
+        Object.keys(firstOption.weights).forEach(function (key) {
+          topAffinity[key] += firstOption.weights[key];
+        });
+      }
     });
 
     return SHARD_KEYS.map(function (key) {
-      var stats = SHARD_STATS[key];
-      var sd = Math.sqrt(stats.variance);
-      var z = sd > 0 ? (raw[key] - stats.expected) / sd : 0;
-      var pct = Math.max(0, Math.min(100, resonancePercent(z)));
+      var cdf = RANKED_CDFS[key];
+      var score = lookupCdf(cdf, raw[key], "upper", "upperList");
+      var mid = lookupCdf(cdf, raw[key], "mid", "midList");
       var shard = SHARDS[key];
+      var bounded = Math.min(0.999999, Math.max(0.0001, score));
+      var pct = Math.max(0, Math.min(100, resonancePercent(probit(bounded))));
       return {
         key: key,
         name: shard.name,
@@ -570,13 +763,19 @@
         shadow: shard.shadow,
         creed: shard.creed,
         raw: raw[key],
-        expected: stats.expected,
-        max: stats.max,
-        z: z,
+        topAffinity: topAffinity[key],
+        score: score,
+        mid: mid,
         pct: pct
       };
     }).sort(function (a, b) {
-      return b.z - a.z || b.raw - a.raw || a.name.localeCompare(b.name);
+      return (
+        b.score - a.score ||
+        b.topAffinity - a.topAffinity ||
+        b.mid - a.mid ||
+        b.raw - a.raw ||
+        a.name.localeCompare(b.name)
+      );
     });
   }
 
@@ -691,8 +890,14 @@
     clearShareNote();
   }
 
+  function isComplete() {
+    return answers.every(function (ranking, index) {
+      return ranking.length === questions[index].options.length;
+    });
+  }
+
   function showResults() {
-    if (answers.indexOf(null) !== -1) {
+    if (!isComplete()) {
       return;
     }
     var results = scoreAnswers(answers);
@@ -740,17 +945,49 @@
     return bytes;
   }
 
+  function writeBits(bytes, bitOffset, value, count) {
+    for (var bit = 0; bit < count; bit += 1) {
+      if ((value >> bit) & 1) {
+        var position = bitOffset + bit;
+        bytes[position >> 3] |= 1 << (position & 7);
+      }
+    }
+  }
+
+  function readBits(bytes, bitOffset, count) {
+    var value = 0;
+    for (var bit = 0; bit < count; bit += 1) {
+      var position = bitOffset + bit;
+      if ((bytes[position >> 3] >> (position & 7)) & 1) {
+        value |= 1 << bit;
+      }
+    }
+    return value;
+  }
+
+  function permutationToIndex(ranking) {
+    if (!Array.isArray(ranking) || ranking.length !== 4) {
+      return -1;
+    }
+    var index = PERM_INDEX[ranking.join("")];
+    return index === undefined ? -1 : index;
+  }
+
+  function indexToPermutation(index) {
+    if (index < 0 || index >= PERMUTATIONS.length) {
+      return null;
+    }
+    return PERMUTATIONS[index].slice();
+  }
+
   function encodeAnswers(chosen) {
     var bytes = new Uint8Array(ENCODED_BYTES);
     for (var i = 0; i < TOTAL; i += 1) {
-      var choice = chosen[i];
-      if (choice === null || choice === undefined || choice < 0 || choice > 3) {
+      var index = permutationToIndex(chosen[i]);
+      if (index === -1) {
         return null;
       }
-      var bit = i * 2;
-      var byteIndex = bit >> 3;
-      var offset = bit & 7;
-      bytes[byteIndex] |= (choice & 3) << offset;
+      writeBits(bytes, i * BITS_PER_QUESTION, index, BITS_PER_QUESTION);
     }
     return URL_VERSION + "." + toBase64Url(bytes);
   }
@@ -781,16 +1018,26 @@
       return null;
     }
 
+    var usedBits = TOTAL * BITS_PER_QUESTION;
+    var lastByte = usedBits >> 3;
+    var usedInLastByte = usedBits & 7;
+    if (usedInLastByte && bytes[lastByte] >> usedInLastByte !== 0) {
+      return null;
+    }
+
     var decoded = [];
     for (var i = 0; i < TOTAL; i += 1) {
-      var bit = i * 2;
-      var byteIndex = bit >> 3;
-      var offset = bit & 7;
-      var choice = (bytes[byteIndex] >> offset) & 3;
-      if (choice >= questions[i].options.length) {
+      var index = readBits(bytes, i * BITS_PER_QUESTION, BITS_PER_QUESTION);
+      var ranking = indexToPermutation(index);
+      if (!ranking) {
         return null;
       }
-      decoded.push(choice);
+      for (var j = 0; j < ranking.length; j += 1) {
+        if (ranking[j] >= questions[i].options.length) {
+          return null;
+        }
+      }
+      decoded.push(ranking);
     }
     return decoded;
   }
@@ -876,7 +1123,7 @@
   }
 
   function shareResult() {
-    if (answers.indexOf(null) !== -1) {
+    if (!isComplete()) {
       return;
     }
     var encoded = encodeAnswers(answers);
@@ -925,6 +1172,8 @@
 
   startBtn.addEventListener("click", startQuiz);
   backBtn.addEventListener("click", goBack);
+  clearBtn.addEventListener("click", clearRanking);
+  nextBtn.addEventListener("click", nextQuestion);
   shareBtn.addEventListener("click", shareResult);
   retakeBtn.addEventListener("click", startQuiz);
 
@@ -943,7 +1192,7 @@
       var index = numeric - 1;
       if (index < questions[current].options.length) {
         event.preventDefault();
-        selectOption(index);
+        toggleRank(index);
       }
       return;
     }
@@ -951,13 +1200,19 @@
     var letterIndex = ["a", "b", "c", "d"].indexOf(key);
     if (letterIndex !== -1 && letterIndex < questions[current].options.length) {
       event.preventDefault();
-      selectOption(letterIndex);
+      toggleRank(letterIndex);
       return;
     }
 
     if (key === "backspace" && current > 0) {
       event.preventDefault();
       goBack();
+      return;
+    }
+
+    if (key === "enter" && !nextBtn.disabled) {
+      event.preventDefault();
+      nextQuestion();
     }
   });
 

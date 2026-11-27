@@ -23,14 +23,15 @@
         <p class="eyebrow">A Cosmere personality quiz</p>
         <h1 id="intro-title">Which Shard of <span class="accent-text">Adonalsium</span> are you?</h1>
         <p class="lede">
-          Sixteen fragments of creation. Twenty questions. Discover which divine Intent
-          resonates most with the person you already are.
+          Sixteen fragments of creation. Twenty questions. Rank each set of four answers
+          from most to least like you, and discover which divine Intent resonates most
+          with the person you already are.
         </p>
         <button id="start-btn" class="btn btn--primary" type="button">Begin the quiz</button>
         <noscript>
           <p class="meta">This quiz needs JavaScript enabled to run.</p>
         </noscript>
-        <p class="meta">20 questions · about 5 minutes · shareable result</p>
+        <p class="meta">20 questions · about 6 minutes · shareable result</p>
         <p class="meta meta--subtle">No Cosmere knowledge required.</p>
       </div>
     </section>
@@ -50,12 +51,20 @@
         <div class="question-card">
           <p class="question-number" id="question-number">01</p>
           <h2 id="question-text">Question text</h2>
-          <div id="options" class="options" role="group" aria-label="Answer choices"></div>
+          <p class="rank-status" id="rank-status">0 of 4 ranked</p>
+          <div id="options" class="options" role="group" aria-label="Rank the answer choices"></div>
+          <p class="hint hint--rank">
+            Rank all four in order of preference. Tap a ranked choice again to remove it.
+            <span class="hint-keys">Keys 1–4 work too.</span>
+          </p>
         </div>
 
         <div class="quiz-footer">
           <button id="back-btn" class="btn btn--ghost" type="button" disabled>Back</button>
-          <p class="hint">Choose the answer that feels most like you. <span class="hint-keys">Keys 1–4 work too.</span></p>
+          <div class="quiz-actions">
+            <button id="clear-btn" class="btn btn--ghost" type="button" disabled>Clear</button>
+            <button id="next-btn" class="btn btn--primary" type="button" disabled>Next</button>
+          </div>
         </div>
       </div>
     </section>
