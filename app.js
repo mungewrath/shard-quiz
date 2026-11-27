@@ -392,11 +392,8 @@
   var progressPct = document.getElementById("progress-pct");
   var progressBar = document.getElementById("progress-bar");
   var progressTrack = document.querySelector(".progress-track");
-  var questionNumber = document.getElementById("question-number");
   var questionText = document.getElementById("question-text");
   var optionsEl = document.getElementById("options");
-  var rankStatus = document.getElementById("rank-status");
-  var clearBtn = document.getElementById("clear-btn");
   var nextBtn = document.getElementById("next-btn");
 
   var resultsEyebrow = document.getElementById("results-eyebrow");
@@ -422,6 +419,7 @@
   }
 
   function showScreen(name) {
+    document.body.classList.toggle("is-quiz", name === "quiz");
     [introScreen, quizScreen, resultsScreen].forEach(function (el) {
       var active = el.id === name;
       el.classList.toggle("is-active", active);
@@ -449,7 +447,6 @@
       progressTrack.setAttribute("aria-valuenow", String(pct));
     }
 
-    questionNumber.textContent = String(current + 1).padStart(2, "0");
     questionText.textContent = q.text;
     optionsEl.innerHTML = "";
 
@@ -504,14 +501,6 @@
       );
     });
 
-    rankStatus.textContent =
-      ranking.length +
-      " of " +
-      total +
-      " ranked" +
-      (ranking.length === total ? " \u00B7 ready" : "");
-    rankStatus.classList.toggle("is-complete", ranking.length === total);
-    clearBtn.disabled = ranking.length === 0;
     nextBtn.disabled = ranking.length !== total;
     nextBtn.textContent = current === TOTAL - 1 ? "See results" : "Next";
   }
@@ -531,6 +520,11 @@
     answers[current] = [];
     updateOptionRanks();
   }
+
+
+
+
+
 
   function nextQuestion() {
     var ranking = answers[current];
@@ -1172,7 +1166,7 @@
 
   startBtn.addEventListener("click", startQuiz);
   backBtn.addEventListener("click", goBack);
-  clearBtn.addEventListener("click", clearRanking);
+
   nextBtn.addEventListener("click", nextQuestion);
   shareBtn.addEventListener("click", shareResult);
   retakeBtn.addEventListener("click", startQuiz);

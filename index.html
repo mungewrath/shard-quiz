@@ -38,7 +38,16 @@
 
     <section id="quiz" class="screen" aria-labelledby="question-text" aria-live="polite">
       <div class="quiz-shell">
-        <div class="progress-block">
+        <div class="question-card">
+          <h2 id="question-text">Question text</h2>
+          <p class="hint hint--rank">
+            Rank all four in order of preference. Tap a ranked choice again to remove it.
+            <span class="hint-keys">Keys 1–4 work too.</span>
+          </p>
+          <div id="options" class="options" role="group" aria-label="Rank the answer choices"></div>
+        </div>
+
+        <div class="progress-block progress-block--bottom">
           <div class="progress-meta">
             <span id="progress-label">Question 1 of 20</span>
             <span id="progress-pct">5%</span>
@@ -48,21 +57,9 @@
           </div>
         </div>
 
-        <div class="question-card">
-          <p class="question-number" id="question-number">01</p>
-          <h2 id="question-text">Question text</h2>
-          <p class="rank-status" id="rank-status">0 of 4 ranked</p>
-          <div id="options" class="options" role="group" aria-label="Rank the answer choices"></div>
-          <p class="hint hint--rank">
-            Rank all four in order of preference. Tap a ranked choice again to remove it.
-            <span class="hint-keys">Keys 1–4 work too.</span>
-          </p>
-        </div>
-
         <div class="quiz-footer">
-          <button id="back-btn" class="btn btn--ghost" type="button" disabled>Back</button>
-          <div class="quiz-actions">
-            <button id="clear-btn" class="btn btn--ghost" type="button" disabled>Clear</button>
+          <div class="quiz-nav">
+            <button id="back-btn" class="btn btn--ghost" type="button" disabled>Back</button>
             <button id="next-btn" class="btn btn--primary" type="button" disabled>Next</button>
           </div>
         </div>
